@@ -58,6 +58,12 @@ button:hover{opacity:.86}
 <script src="/gate/flip.js?v=1"></script>
 </body></html>`;
 }
+// The portfolio's NDA seal posts here too. `next` is the deck to open once signed in (a path on this site only),
+// and `back` is the portfolio page to return to with a wrong password (its own origins only), so the visitor
+// never meets a second sign-in.
+const BACK = ['https://jazlynnwashere.com', 'https://www.jazlynnwashere.com', 'http://localhost:3001'];
+const nextOf = n => (typeof n === 'string' && /^\/(?!\/)[\w\-\/.]*$/.test(n)) ? n : '/?in';
+const backOf = b => { try { const u = new URL(String(b)); if (!BACK.includes(u.origin)) return null; u.search = '?seal=wrong'; u.hash = 'seal'; return u.href; } catch { return null; } };
 const html = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 
 export default async function middleware(req) {
@@ -67,8 +73,10 @@ export default async function middleware(req) {
   if (url.pathname === '/login' && req.method === 'POST') {
     const form = await req.formData();
     if (await token(String(form.get('pw') || '')) === want) {
-      return new Response(null, { status: 303, headers: { location: '/?in', 'set-cookie': `cs=${want}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000` } });
+      return new Response(null, { status: 303, headers: { location: nextOf(form.get('next')), 'set-cookie': `cs=${want}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000` } });
     }
+    const back = backOf(form.get('back'));
+    if (back) return new Response(null, { status: 303, headers: { location: back } });
     return html(page(true), 401);
   }
   if (url.pathname === '/login') return new Response(null, { status: 303, headers: { location: '/' } });   // /login is only a POST target; reaching it any other way (back button, refresh) goes home
